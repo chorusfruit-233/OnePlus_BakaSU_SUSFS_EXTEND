@@ -1,10 +1,10 @@
 {
   "repository": "https://kernel.googlesource.com/pub/scm/linux/kernel/git/firmware/linux-firmware",
   "upstream": "https://gitlab.com/kernel-firmware/linux-firmware.git",
-  "release": "20261019",
-  "revision": "a2dcb924f0897368b0b4f305cbf9808cdda90ce0",
-  "root_tree": "ea229fdd0fd5f4f8fdacd95330a0ba698d54de4d",
-  "whence_sha256": "0dd59e46f1e5d33d112236b17cb6de9d8f46fbf8fd09685cb474eb70a55f4da1",
+  "release": "20261124",
+  "revision": "c46910a4cbd8332ac45205424c5383dfbcb99ac5",
+  "root_tree": "9ae4cfc803b190ec16fe938c4a131596e8373372",
+  "whence_sha256": "783450053f1668b80783e50dc84ddc1dc17379ee80cd3e7f55e8f77d5359cfdc",
   "extra_sources": [
     {
       "name": "wireless-regdb",
