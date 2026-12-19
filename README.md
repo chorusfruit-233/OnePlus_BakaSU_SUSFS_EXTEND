@@ -11,7 +11,7 @@
 - `cfg80211` 需要外部监管数据库时同时内建 `regulatory.db`，启用签名验证时选择与该内核实际信任证书匹配的官方 `wireless-regdb` 版本和签名。没有匹配的已固定版本会列为缺失。下载采用有限重试与校验后的对象缓存，减少批量构建的重复下载。
 - 个别固件缺失时会明确标记覆盖不完整，相关芯片仍可能需要设备已有固件。驱动经过 `olddefconfig` 后按实际 `=y` 的结果准备固件；下载或校验失败、没有任何可内建驱动、后续配置使已确认内建的驱动降为 `m/n`，或内建固件配置丢失都会停止构建。Image 编译完成后再次验证最终配置，并逐个检查固件原始字节和精确请求名称确实存在于本次编译的 Image 中；刷机包只使用这一已验证产物。
 - 刷机包带 `_USBWiFi.zip` 后缀。包内 `usb-wifi.config.txt` 按机型和内核列出驱动覆盖、未启用原因、内建与缺失固件；`usb-wifi/plan.json`、`usb-wifi/manifest.json`、`usb-wifi/WHENCE` 与 `usb-wifi/licenses/` 保存配置计划、固件来源和许可证。Actions 摘要显示覆盖报告，debug 产物包含同一套元数据。
-- 勾选 `make_release` 时发布独立的 `usb-wifi-*` 预发布版本，不替换已有的 Latest Release。默认仍只生成构建产物。
+- 勾选 `make_release` 时发布独立的 `usb-wifi-*` 预发布版本。发布流程按内核使用的提交和版本码匹配官方管理器，找到可核验的手机 APK 时随刷机包附上，并列出 SHA-256。
 - 刷入前禁用或卸载原 `oneplus_wifi_lkm` 模块，刷入后重启。内建驱动不能用 `rmmod` 卸载，恢复普通版本需要刷回对应的普通内核。
 
 45 项候选同时覆盖常见驱动和旧款网卡。只允许模块加载的驱动会跳过；部分驱动有上游实验限制，报告会保留说明。固件覆盖状态针对本次源码和清单识别出的需求，实际 USB 网卡绑定及工作情况仍需测试。
@@ -106,6 +106,7 @@ Flashing this kernel will not void your warranty, but there is always a risk of 
 - 🗂️ **内建 Hybrid Mount VFS 驱动**：启用 `CONFIG_HYBRIDMOUNT` 和 `CONFIG_KEYS`，由官方 Hybrid Mount 元模块通过 keyring 提供 VFS 规则；无需加载驱动 `.ko`。
 - 🔌 **USB DWC3 / OTG**：启用高通 DWC3 与 USB 双角色支持，为 USB 外设提供内核侧支持。
 - 🔋 **USB SDP 充电**：在支持 900 mA 的主机数据端口启用上游 OP13 充电补丁。
+- **USB 连接自动切换 ADB** 会根据连接电脑或断开连接改写系统 USB 调试开关。OP13 配置的 `usbadb_gate` 默认为 `false`，由系统管理 USB 调试。
 - 🛡️ **Baseband Guard（BBG）**：集成基于 LSM 的关键分区访问保护。
 - 🛠️ **HMBIRD 调度支持**：集成 OP13 / SM8750 对应的风驰调度补丁。
 - 🌐 **TCP BBR**：启用 BBR 拥塞控制及 FQ / FQ-CoDel 队列支持。

@@ -583,8 +583,19 @@ jobs:
         run: |
           set -euo pipefail
           echo "::group::Install dependencies"
-          sudo apt-get -o Acquire::Retries=3 update -qq
-          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+          # Restrict this job's package operations to Ubuntu's own sources.
+          apt_options=(-o Acquire::Retries=5)
+          if [[ -s /etc/apt/sources.list.d/ubuntu.sources ]]; then
+            apt_options+=(-o Dir::Etc::sourcelist=/etc/apt/sources.list.d/ubuntu.sources -o Dir::Etc::sourceparts=-)
+          fi
+          for attempt in {1..5}; do
+            if sudo apt-get "${apt_options[@]}" update --error-on=any -qq; then
+              break
+            fi
+            if [[ "$attempt" == 5 ]]; then exit 1; fi
+            sleep 3
+          done
+          sudo DEBIAN_FRONTEND=noninteractive apt-get "${apt_options[@]}" install -y --no-install-recommends \
             git curl ca-certificates build-essential clang lld flex bison \
             libelf-dev libssl-dev libncurses-dev zlib1g-dev liblz4-tool \
             libxml2-utils rsync unzip dwarves file python3 ccache jq bc dos2unix kmod libdw-dev elfutils pigz
@@ -846,7 +857,6 @@ jobs:
       REPO_NAME: ${{ github.event.repository.name }}
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       SUSFS_BASE_VERSION: ${{ needs.set-op-model.outputs.susfs_base_version }}
-      RELEASE_NAME: 'OnePlus 13 ColorOS 17 · USB WiFi · ${{ inputs.ksu_type }} & SUSFS ${{ needs.set-op-model.outputs.susfs_base_version }}'
     steps:
       - name: 📥 Checkout code
         uses: actions/checkout@v7.0.1
@@ -894,13 +904,17 @@ jobs:
           hybrid=$(unzip -p "$archive" hybridmount-support/manifest.json | jq -er '.revision')
           root_repo=Baka-SU/BakaSU
           if [[ "$ROOT_TYPE" == KSU ]]; then root_repo=tiann/KernelSU; fi
+          release_name="OnePlus 13 ColorOS 17.0.1.202(CN01) · USB Wi-Fi · $ROOT_TYPE $root_version & SUSFS $SUSFS_BASE_VERSION"
+          sdp=$(jq -r 'if .[0].sdp900ma then "900 mA" else "系统默认" end' downloaded-artifacts/matrix.json)
+          gate=$(jq -r 'if .[0].usbadb_gate then "开启" else "关闭" end' downloaded-artifacts/matrix.json)
+          firmware=$(unzip -p "$archive" usb-wifi/manifest.json | jq -er '.source.release')
           download="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/download/$tag/$filename"
           cat > release_notes.md <<EOF
           适用于一加 13（PJZ110）的 ColorOS 17.0.1.202(CN01)，内核为 android15-6.6.118。使用 OnePlusOSS 公开的 OP13 源码基线。C17 真机启动、板载 WiFi 和 USB 网卡仍待验证。
 
           | 机型 / 刷机包 | 系统 | Root | SUSFS |
           | --- | --- | --- | --- |
-          | [OnePlus 13]($download) | ColorOS 17 | $ROOT_TYPE $root_version | $SUSFS_BASE_VERSION |
+          | [OnePlus 13]($download) | 17.0.1.202(CN01) | $ROOT_TYPE $root_version | $SUSFS_BASE_VERSION |
 
           构建检查覆盖内建 USB Wi-Fi 驱动、Image 中的固件、66 项原厂模块 ABI CRC 和 Hybrid Mount VFS 链接。ZIP 内附详细报告。
 
@@ -909,6 +923,8 @@ jobs:
           | [$ROOT_TYPE](https://github.com/$root_repo/commit/$ROOT_SHA) | \`$ROOT_SHA\` |
           | [SUSFS](https://gitlab.com/simonpunk/susfs4ksu/-/commit/$SUSFS_SHA) | \`$SUSFS_SHA\` |
           | [Hybrid Mount](https://github.com/Hybrid-Mount/meta-hybrid_mount/commit/$hybrid) | \`$hybrid\` |
+          | linux-firmware | $firmware |
+          | USB SDP 充电 / USB 连接自动切换 ADB | $sdp / $gate |
           | Clang 编译选项 | $OPTIMIZE_LEVEL，MLGO 请求值 $MLGO |
 
           **ZIP SHA-256** \`$digest\`
@@ -917,8 +933,16 @@ jobs:
 
           [完整构建记录]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID) · [刷入说明及适配范围]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/blob/$GITHUB_SHA/docs/cos17.md)
           EOF
-          gh release create "$tag" "$archive" --repo "$GITHUB_REPOSITORY" \
-            --target "$GITHUB_SHA" --title "$RELEASE_NAME" --notes-file release_notes.md \
+          assets=("$archive")
+          if manager=$(bash scripts/fetch_release_manager.sh "$root_repo" "$ROOT_SHA" "$root_version" "$RUNNER_TEMP"); then
+            assets+=("$manager")
+            manager_digest=$(sha256sum "$manager" | cut -d' ' -f1)
+            printf '\n**%s 管理器 APK SHA-256** `%s`\n' "$ROOT_TYPE" "$manager_digest" >> release_notes.md
+          else
+            echo "::warning::No verified manager APK for $root_repo@$ROOT_SHA. Publishing the kernel ZIP only."
+          fi
+          gh release create "$tag" "${assets[@]}" --repo "$GITHUB_REPOSITORY" \
+            --target "$GITHUB_SHA" --title "$release_name" --notes-file release_notes.md \
             --prerelease --latest=false
 
       - name: 📊 Release summary
