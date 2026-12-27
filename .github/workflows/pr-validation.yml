@@ -1,0 +1,38 @@
+name: Validate OP13 target and syntax
+on:
+  pull_request:
+  push:
+    branches: ['**']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  syntax-check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-python@v7.1.0
+        with:
+          python-version: '3.12'
+      - name: Check the single maintained target
+        run: python3 scripts/maintain_target.py --check
+      - name: Parse workflow and action YAML
+        run: |
+          python3 -m pip install --quiet PyYAML==6.0.5
+          python3 - <<'PY'
+          from pathlib import Path
+          import yaml
+          for path in Path('.github').rglob('*'):
+              if path.suffix in ('.yaml', '.yml'):
+                  yaml.safe_load(path.read_text())
+                  print(path)
+          PY
+      - name: Check Python and Bash syntax
+        run: |
+          python3 -m compileall -q scripts tests
+          for script in scripts/*.sh .github/scripts/*.sh; do
+            bash -n "$script"
+          done

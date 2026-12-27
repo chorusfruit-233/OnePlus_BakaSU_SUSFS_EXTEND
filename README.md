@@ -2,7 +2,7 @@
 
 主分支 `main` 只构建一加 13（PJZ110）的 **ColorOS 17.0.1.202(CN01) / Linux 6.6.118**。目标配置为 `configs/cos17/OP13.json`，manifest 为 `manifests/cos17/oneplus_13_w.xml`。目前沿用 OnePlusOSS 公开的 `oneplus/sm8750_b_16.0.0_oneplus_13` 源码基线（GKI android15-6.6）。
 
-- 在 Actions 运行 **OnePlus 13 ColorOS 17 Quick Build** 即可生成 BakaSU 刷机包。勾选 `make_release` 会完整编译并发布预发布版。**Build OnePlus 13 ColorOS 17 (Built-in USB WiFi)** 提供 KernelSU、依赖提交和编译选项。
+- 在 Actions 运行 **OnePlus 13 ColorOS 17 Quick Build** 即可生成 BakaSU 刷机包。勾选 `make_release` 会完整编译并发布预发布版。**Build OnePlus 13 ColorOS 17 (Built-in USB WiFi)** 提供 KernelSU、依赖提交和编译选项。依赖提交留空时，BakaSU 跟随 main，备用 KernelSU 使用 [SUSFS 兼容版本](docs/dependency-status.md)。手动指定的提交无法应用补丁时构建会停止。
 - 原厂 ABI 参考来自该版本全量 OTA 的 `vendor_boot`、`vendor_dlkm` 和 `system_dlkm`。已核对 712 个原厂模块，三款高通 WLAN 驱动的符号导入通过静态检查。C17 真机启动与板载 Wi-Fi 仍待验证。详见 [ColorOS 17 适配](docs/cos17.md)。
 - `profiles/usb-wifi.json` 维护 USB 网卡候选。构建使用该机型的完整 Kconfig 解析菜单、依赖和版本差异，逐个尝试内建；对厂商缺少结束引号的 `source` 行采用原生 Linux 的行尾终止规则，保持源码原样，并把兼容处理记录在覆盖报告中；源码没有的驱动、无法满足的依赖都会保留具体原因，不让单个不可用候选阻断其他可用驱动。未在该机型内核树中出现的驱动仍需后续回移。
 - 保留原配置中的 `CFG80211_WEXT`、`CFG80211_WEXT_EXPORT` 和 `NL80211_TESTMODE`，避免 USB 候选改变板载 WiFi 模块依赖的结构布局。会改变这些配置的驱动或可选辅助项自动回退并记录原因，`olddefconfig` 后和编译完成后再次检查。例如原厂关闭 WEXT 时跳过 `ORINOCO_USB`；原配置已兼容时仍可内建。
@@ -31,7 +31,7 @@ PYTHONPATH=/tmp/usb-wifi-python python3 -m unittest discover -s tests -v
 
 ## Hybrid Mount VFS 驱动内建
 
-OP13 ColorOS 17 的 BakaSU / KernelSU 构建均内建 [Hybrid Mount 官方 VFS 驱动](https://github.com/Hybrid-Mount/meta-hybrid_mount/tree/0a047415b795e760bfdb84e98ef7d4b653485c50/module/vfs)。源码固定在 `profiles/hybridmount.json`，下载归档须通过 SHA256 校验；接入 `fs/hybridmount/`、`fs/Kconfig` 和 `fs/Makefile`，启用 `CONFIG_HYBRIDMOUNT=y`、`CONFIG_KEYS=y`。根据实际内核头文件适配 xattr 参数，保留许可证和源码来源记录。
+OP13 ColorOS 17 的 BakaSU / KernelSU 构建均内建 [Hybrid Mount v6.3.0 官方 VFS 驱动](https://github.com/Hybrid-Mount/meta-hybrid_mount/tree/7eee62df700f66d6f2cb59e0dfd5cf2086ec48b5/module/vfs)。源码固定在 `profiles/hybridmount.json`，下载归档须通过 SHA256 校验；接入 `fs/hybridmount/`、`fs/Kconfig` 和 `fs/Makefile`，启用 `CONFIG_HYBRIDMOUNT=y`、`CONFIG_KEYS=y`。根据实际内核头文件适配 xattr 参数，保留许可证和源码来源记录。
 
 已移除 NoMount 的构建集成。两种驱动不能共存，构建会检查并拒绝遗留的 NoMount 集成。配置阶段检查驱动始终为内建，编译后验证 `hybridmount_init`、`hm_key_type` 和 Image 初始化信息；不符合要求则停止打包。ZIP 和 debug 产物中的 `hybridmount-support/` 保存源码提交、许可证、校验值和验证报告。
 
